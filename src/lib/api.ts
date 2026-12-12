@@ -1,4 +1,5 @@
 import type { ApiEnvelope, ApiFailure } from "@/types";
+import { getAuthToken } from "@/lib/auth-token";
 
 // ---------------------------------------------------------------------------
 // Single communication layer between the Next.js frontend and the
@@ -38,6 +39,10 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const { body, headers, ...rest } = options;
 
+  // Better Auth JWT for the Express backend (null when signed out). Caller
+  // headers spread last, so an explicit Authorization header still wins.
+  const token = await getAuthToken();
+
   const response = await fetch(`${API_BASE_URL}${path}`, {
     // Dynamic API data must never be cached by the Next.js fetch cache.
     cache: "no-store",
@@ -46,6 +51,7 @@ export async function apiFetch<T>(
     ...rest,
     headers: {
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,

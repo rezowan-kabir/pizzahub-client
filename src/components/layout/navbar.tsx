@@ -2,10 +2,29 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { MenuIcon, PizzaIcon, XIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button";
+import {
+  LayoutDashboardIcon,
+  LogOutIcon,
+  MenuIcon,
+  PizzaIcon,
+  XIcon,
+} from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { signOut, useSession } from "@/lib/auth-client";
+import { clearAuthToken } from "@/lib/auth-token";
+import { dashboardPathForRole, type SessionUser } from "@/lib/auth-fields";
+import { notify } from "@/lib/toast";
 
 // TODO(phase-4): replace placeholder "#" hrefs with real routes
 // (/menu, /our-story, /contact) once the pages exist.
@@ -16,9 +35,34 @@ const navLinks = [
   { label: "Contact", href: "#" },
 ];
 
+function Avatar({ user, className }: { user: SessionUser; className?: string }) {
+  if (user.image) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- external avatar URL
+      <img
+        src={user.image}
+        alt=""
+        className={`size-8 rounded-full object-cover ${className ?? ""}`}
+        aria-hidden="true"
+      />
+    );
+  }
+  return (
+    <span
+      className={`flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ${className ?? ""}`}
+      aria-hidden="true"
+    >
+      {user.name.trim().charAt(0).toUpperCase() || "?"}
+    </span>
+  );
+}
+
 export function Navbar() {
   const [open, setOpen] = React.useState(false);
   const reduceMotion = useReducedMotion();
+  const router = useRouter();
+  const { data, isPending } = useSession();
+  const user = (data?.user as SessionUser | undefined) ?? null;
 
   // Close the mobile panel with Escape for keyboard users.
   React.useEffect(() => {
@@ -31,6 +75,21 @@ export function Navbar() {
   }, [open]);
 
   const close = () => setOpen(false);
+
+  async function handleSignOut() {
+    close();
+    try {
+      await signOut();
+    } catch {
+      // Session may already be gone — continue with local cleanup.
+    }
+    clearAuthToken();
+    notify.info({ title: "Signed out", description: "See you soon!" });
+    router.push("/sign-in");
+    router.refresh();
+  }
+
+  const dashboardHref = user ? dashboardPathForRole(user.role) : "/dashboard";
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -69,20 +128,58 @@ export function Navbar() {
           </ul>
         </nav>
 
-        {/* Desktop actions */}
+        {/* Desktop actions — session aware */}
         <div className="hidden items-center gap-2 md:flex">
-          <Link
-            href="#"
-            className={buttonVariants({ variant: "ghost" })}
-          >
-            Sign in
-          </Link>
-          <Link
-            href="#"
-            className={buttonVariants({ variant: "default" })}
-          >
-            Order now
-          </Link>
+          {isPending ? (
+            <Skeleton className="h-8 w-8 rounded-full" aria-hidden="true" />
+          ) : user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="flex items-center gap-2 rounded-full p-0.5 pr-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:bg-muted"
+                aria-label={`Account menu for ${user.name}`}
+              >
+                <Avatar user={user} />
+                <span className="max-w-28 truncate text-sm font-medium">
+                  {user.name}
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
+                  {user.email}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => router.push(dashboardHref)}
+                  className="cursor-pointer"
+                >
+                  <LayoutDashboardIcon aria-hidden="true" />
+                  Dashboard
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={handleSignOut}
+                  className="cursor-pointer text-destructive focus:text-destructive"
+                >
+                  <LogOutIcon aria-hidden="true" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <>
+              <Link
+                href="/sign-in"
+                className={buttonVariants({ variant: "ghost" })}
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/sign-up"
+                className={buttonVariants({ variant: "default" })}
+              >
+                Order now
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile toggle */}
@@ -133,21 +230,58 @@ export function Navbar() {
                   </li>
                 ))}
               </ul>
+
               <div className="mt-4 flex flex-col gap-2 pb-2">
-                <Link
-                  href="#"
-                  onClick={close}
-                  className={buttonVariants({ variant: "outline" })}
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="#"
-                  onClick={close}
-                  className={buttonVariants({ variant: "default" })}
-                >
-                  Order now
-                </Link>
+                {isPending ? (
+                  <Skeleton className="h-9 w-full rounded-lg" aria-hidden="true" />
+                ) : user ? (
+                  <>
+                    <div className="flex items-center gap-2 px-3 py-1.5">
+                      <Avatar user={user} />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {user.name}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {user.email}
+                        </p>
+                      </div>
+                    </div>
+                    <Link
+                      href={dashboardHref}
+                      onClick={close}
+                      className={buttonVariants({ variant: "outline" })}
+                    >
+                      <LayoutDashboardIcon aria-hidden="true" />
+                      Dashboard
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      onClick={handleSignOut}
+                      className="justify-start gap-2 px-3"
+                    >
+                      <LogOutIcon aria-hidden="true" />
+                      Sign out
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/sign-in"
+                      onClick={close}
+                      className={buttonVariants({ variant: "outline" })}
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      href="/sign-up"
+                      onClick={close}
+                      className={buttonVariants({ variant: "default" })}
+                    >
+                      Order now
+                    </Link>
+                  </>
+                )}
               </div>
             </nav>
           </motion.div>
