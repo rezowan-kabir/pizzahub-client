@@ -73,7 +73,7 @@ export function dashboardPathForRole(role: Role): string {
     case "admin":
       return "/admin";
     case "vendor":
-      return "/vendor";
+      return "/dashboard/vendor";
     default:
       return "/dashboard";
   }

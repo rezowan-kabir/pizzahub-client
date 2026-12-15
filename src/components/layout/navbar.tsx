@@ -26,11 +26,11 @@ import { clearAuthToken } from "@/lib/auth-token";
 import { dashboardPathForRole, type SessionUser } from "@/lib/auth-fields";
 import { notify } from "@/lib/toast";
 
-// TODO(phase-4): replace placeholder "#" hrefs with real routes
-// (/menu, /our-story, /contact) once the pages exist.
+// TODO(phase-4): Our Story / Contact pages don't exist yet — their placeholder
+// "#" hrefs stay until those routes are built. Menu is live (/menu).
 const navLinks = [
   { label: "Home", href: "/" },
-  { label: "Menu", href: "#" },
+  { label: "Menu", href: "/menu" },
   { label: "Our Story", href: "#" },
   { label: "Contact", href: "#" },
 ];

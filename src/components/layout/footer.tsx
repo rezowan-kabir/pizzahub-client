@@ -11,14 +11,17 @@ async function getCurrentYear() {
   return new Date().getFullYear();
 }
 
-// TODO(phase-4): replace placeholder "#" hrefs with real routes.
+// TODO(phase-4): Company/Support columns keep placeholder "#" hrefs until
+// those routes exist. The Menu column links to the live browse page with
+// pre-applied category filters.
 const footerColumns = [
   {
     title: "Menu",
     links: [
-      { label: "Pizzas", href: "#" },
-      { label: "Sides & Drinks", href: "#" },
-      { label: "Deals", href: "#" },
+      { label: "All pizzas", href: "/menu" },
+      { label: "Classic", href: "/menu?category=Classic" },
+      { label: "Signature", href: "/menu?category=Signature" },
+      { label: "Dessert", href: "/menu?category=Dessert" },
     ],
   },
   {

@@ -25,6 +25,14 @@ export class ApiClientError extends Error {
 export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   /** JSON-serializable request body. Omit for GET/DELETE without a body. */
   body?: unknown;
+  /**
+   * Explicit JWT override. Present (even as `null`) → the browser token
+   * cache is skipped entirely; `null` means "call unauthenticated".
+   * Server components pass a cookie-forwarded token here, because the
+   * browser-only getAuthToken() can never see cookies during SSR.
+   * Omit the key (client components) for the normal session-token flow.
+   */
+  token?: string | null;
 }
 
 /**
@@ -37,11 +45,12 @@ export async function apiFetch<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
-  const { body, headers, ...rest } = options;
+  const { body, headers, token: tokenOverride, ...rest } = options;
 
   // Better Auth JWT for the Express backend (null when signed out). Caller
   // headers spread last, so an explicit Authorization header still wins.
-  const token = await getAuthToken();
+  const token =
+    tokenOverride !== undefined ? tokenOverride : await getAuthToken();
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     // Dynamic API data must never be cached by the Next.js fetch cache.
@@ -58,6 +67,43 @@ export async function apiFetch<T>(
   });
 
   const text = await response.text();
+  return unwrap<T>(response, text);
+}
+
+/**
+ * Multipart upload. FormData is passed through untouched — the browser
+ * must set the `multipart/form-data` boundary itself, so no Content-Type
+ * header is added here (unlike the JSON verbs above).
+ */
+export async function apiUpload<T>(
+  path: string,
+  formData: FormData,
+  options: ApiRequestOptions = {}
+): Promise<T> {
+  // A stray JSON `body` in `options` is harmless: `body: formData` below is
+  // spread after `...rest`, so the multipart body always wins.
+  const { headers, token: tokenOverride, ...rest } = options;
+
+  const token =
+    tokenOverride !== undefined ? tokenOverride : await getAuthToken();
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    cache: "no-store",
+    credentials: "include",
+    ...rest,
+    method: "POST",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: formData,
+  });
+
+  return unwrap<T>(response, await response.text());
+}
+
+/** Shared envelope handling for both JSON and multipart responses. */
+function unwrap<T>(response: Response, text: string): T {
   let payload: unknown = null;
   if (text) {
     try {
