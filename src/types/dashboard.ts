@@ -6,8 +6,13 @@
 /** Approval state of a menu item. */
 export type MenuApprovalStatus = "pending" | "approved" | "rejected";
 
-/** Lifecycle of an order. Only `pending` orders can be decided. */
-export type OrderStatus = "pending" | "accepted" | "rejected";
+/**
+ * Lifecycle of an order.
+ * `pending` is the only actionable state: a vendor decides it
+ * (accept/reject) and the customer who placed it may cancel it. Every
+ * transition out of `pending` happens exactly once.
+ */
+export type OrderStatus = "pending" | "accepted" | "rejected" | "cancelled";
 
 export type SubscriptionPlan = "free" | "premium";
 
@@ -69,6 +74,8 @@ export interface VendorOrder {
   id: string;
   itemId: string | null;
   itemName: string | null;
+  /** Snapshot of the item photo at order time (null for legacy orders). */
+  itemImage: string | null;
   category: string | null;
   location: string | null;
   unitPrice: number;
@@ -83,14 +90,17 @@ export interface VendorOrder {
   createdAt: string | null;
   updatedAt: string | null;
   decidedAt: string | null;
+  /** Set when the customer cancelled a pending order. */
+  cancelledAt: string | null;
 }
 
 export interface VendorOrderMeta {
-  /** ALL of this vendor's orders — pending + accepted + rejected. */
+  /** ALL of the scoped orders — pending + accepted + rejected + cancelled. */
   total: number;
   pending: number;
   accepted: number;
   rejected: number;
+  cancelled: number;
   filteredStatus: OrderStatus | null;
   /** Size of the currently filtered page set. */
   filteredTotal: number;
@@ -101,6 +111,18 @@ export interface VendorOrderMeta {
 
 export interface VendorOrderResponse {
   orders: VendorOrder[];
+  meta: VendorOrderMeta;
+}
+
+// ---------------------------------------------------------------------------
+// Orders (customer view — same payload shape, scoped by `placedBy.id`)
+// ---------------------------------------------------------------------------
+
+/** One order as seen by the customer who placed it. */
+export type CustomerOrder = VendorOrder;
+
+export interface CustomerOrderResponse {
+  orders: CustomerOrder[];
   meta: VendorOrderMeta;
 }
 

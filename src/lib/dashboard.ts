@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api";
 import { getServerAuthToken } from "@/lib/menu";
 import type {
+  CustomerOrderResponse,
   PaymentListResponse,
   SubscriptionResponse,
   VendorMenuResponse,
@@ -35,6 +36,26 @@ export async function fetchVendorOrders(
   const token = await getServerAuthToken();
   const query = status ? `?status=${encodeURIComponent(status)}` : "";
   return apiFetch<VendorOrderResponse>(`/api/v1/orders/vendor/me${query}`, {
+    token,
+  });
+}
+
+/**
+ * The caller's OWN orders (scoped by `placedBy.id` on the server).
+ * `status` narrows the list; `limit` caps the page — the meta counts are
+ * always global, so the overview can read them from any page.
+ */
+export async function fetchCustomerOrders(
+  status?: string,
+  limit?: number
+): Promise<CustomerOrderResponse> {
+  const token = await getServerAuthToken();
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (limit) params.set("limit", String(limit));
+  const qs = params.toString();
+  const query = qs ? `?${qs}` : "";
+  return apiFetch<CustomerOrderResponse>(`/api/v1/orders/customer/me${query}`, {
     token,
   });
 }

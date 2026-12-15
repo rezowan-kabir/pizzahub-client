@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, Loader2Icon, XIcon } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
 import { notify } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,7 +69,11 @@ export function OrderRowControls({ order }: { order: VendorOrder }) {
   if (order.status !== "pending") {
     return (
       <span className="text-xs text-muted-foreground">
-        Decided {order.decidedAt ? "already" : ""}
+        {order.status === "cancelled"
+          ? `Cancelled by the customer${
+              order.cancelledAt ? ` · ${formatDateTime(order.cancelledAt)}` : ""
+            }`
+          : `Decided${order.decidedAt ? ` · ${formatDateTime(order.decidedAt)}` : ""}`}
       </span>
     );
   }

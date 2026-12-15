@@ -39,6 +39,7 @@ const STATUS_BADGE: Record<
   pending: { variant: "outline", label: "Pending" },
   accepted: { variant: "default", label: "Accepted" },
   rejected: { variant: "destructive", label: "Rejected" },
+  cancelled: { variant: "secondary", label: "Cancelled" },
 };
 
 /**
